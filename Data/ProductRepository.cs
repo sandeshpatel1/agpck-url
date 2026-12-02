@@ -6,15 +6,43 @@ namespace AgroPackUrlManager.Data;
 
 public record ProductInfo(string Pk, string Sku, string Name, string Client, string Mrp, string Url);
 
+// A column the add-product page can fill.
+public record ColumnDef(string Name, string Label, int MaxLen, bool Required = false, bool IsInt = false);
+
 public record ProductPage(int Total, int WithUrl, int Filtered, int Page, int Pages, int PageSize, List<ProductInfo> Items);
 
 public class ProductRepository
 {
-    // Whitelist: only these tables can ever be queried.
+    // Whitelist: only this table can ever be queried.
     public static readonly string[] Tables =
     {
-        "macNew_agro_Product_master",
-        "mac_agro_Product_master"
+        "macNew_agro_Product_master"
+    };
+
+    // Columns the add-product page can fill. PK (automatic) and ModifyDate (set on save) are not listed.
+    public static readonly ColumnDef[] AddColumns =
+    {
+        new ColumnDef("SKU_code", "Product code", 50, true),
+        new ColumnDef("Product_name", "Product name", 500, true),
+        new ColumnDef("IGB", "IGB", 50),
+        new ColumnDef("GEB", "GEB", 50),
+        new ColumnDef("GTN_code", "GTN code", 50),
+        new ColumnDef("GTIN", "GTIN", 50),
+        new ColumnDef("AGI_Code", "AGI code", 50),
+        new ColumnDef("Serial_code", "Serial code", 50),
+        new ColumnDef("Serial_no", "Serial no", 50),
+        new ColumnDef("Client_company", "Client company", 50),
+        new ColumnDef("batch_code", "Batch code", 50),
+        new ColumnDef("mfg_date_code", "Mfg date code", 50),
+        new ColumnDef("Exp_date_code", "Exp date code", 50),
+        new ColumnDef("Job_No", "Job no", 50),
+        new ColumnDef("Product_Sht_Code", "Product short code", 50),
+        new ColumnDef("Registration_No", "Registration no", 50),
+        new ColumnDef("MRP", "MRP", 50),
+        new ColumnDef("ExpiryDays", "Expiry days", 0, false, true),
+        new ColumnDef("USP", "USP", 50),
+        new ColumnDef("URL", "URL", 500),
+        new ColumnDef("URL1", "URL1", 50)
     };
 
     // Page sizes the grid is allowed to use.
@@ -168,6 +196,128 @@ public class ProductRepository
         if (!await r.ReadAsync()) return null;
         return new ProductInfo(S(r, "PK"), S(r, "SKU_code"), S(r, "Product_name"), S(r, "Client_company"),
                                S(r, "MRP"), S(r, "URL"));
+    }
+
+    /// <summary>
+    /// Checks and cleans the values of a new product. Only the product code and the product name are required.
+    /// Empty optional values are left out (saved as NULL), except GTIN which is NOT NULL in this table
+    /// and is saved as an empty value. Throws ArgumentException with a clear message when something is wrong.
+    /// </summary>
+    public static List<(ColumnDef Col, string Val)> Prepare(Dictionary<string, string> values)
+    {
+        var list = new List<(ColumnDef Col, string Val)>();
+        foreach (var c in AddColumns)
+        {
+            string v = "";
+            if (values != null && values.TryGetValue(c.Name, out string raw) && raw != null) v = raw.Trim();
+
+            if (v.Length == 0)
+            {
+                if (c.Required) throw new ArgumentException(c.Label + " is required.");
+                if (c.Name != "GTIN") continue; // stays NULL
+            }
+            else if (c.IsInt)
+            {
+                if (!int.TryParse(v, NumberStyles.None, CultureInfo.InvariantCulture, out int n) || n > 99999)
+                    throw new ArgumentException(c.Label + " must be a whole number (0 to 99999).");
+            }
+            else if (v.Length > c.MaxLen)
+            {
+                throw new ArgumentException(c.Label + " can be at most " + c.MaxLen + " characters.");
+            }
+
+            if (c.Name == "URL" && v.Length > 0)
+            {
+                bool okScheme = v.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                                v.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+                if (!okScheme || !Uri.TryCreate(v, UriKind.Absolute, out _))
+                    throw new ArgumentException("URL must be valid and start with http:// or https://");
+            }
+
+            list.Add((c, v));
+        }
+        return list;
+    }
+
+    public async Task<bool> CodeExistsAsync(string table, string code)
+    {
+        code = (code ?? "").Trim();
+        if (code.Length == 0) return false;
+
+        string sql = "SELECT TOP (1) 1 FROM " + Q(table) + " WHERE LTRIM(RTRIM([SKU_code])) = @code";
+        using var con = new SqlConnection(ConnStr);
+        using var cmd = new SqlCommand(sql, con);
+        cmd.Parameters.Add(new SqlParameter("@code", SqlDbType.NVarChar, 50) { Value = code });
+        await con.OpenAsync();
+        return await cmd.ExecuteScalarAsync() != null;
+    }
+
+    /// <summary>
+    /// Adds a new product with the given values (see Prepare). PK is NOT NULL: if it is an identity column
+    /// SQL Server fills it, otherwise the next number is used. ModifyDate is set to now.
+    /// A product code that already exists is rejected.
+    /// </summary>
+    public async Task<ProductInfo> AddProductAsync(string table, Dictionary<string, string> values)
+    {
+        string tbl = Q(table); // validates the table against the whitelist
+        var fields = Prepare(values);
+
+        var cols = new List<string>();
+        var vals = new List<string>();
+        var pars = new List<SqlParameter>();
+        string sku = null, name = null, client = null, mrp = null, url = null;
+
+        for (int i = 0; i < fields.Count; i++)
+        {
+            var (c, v) = fields[i];
+            string pn = "@v" + i;
+            cols.Add("[" + c.Name + "]");
+            vals.Add(pn);
+            if (c.IsInt)
+                pars.Add(new SqlParameter(pn, SqlDbType.Int) { Value = int.Parse(v, CultureInfo.InvariantCulture) });
+            else
+                pars.Add(new SqlParameter(pn, SqlDbType.NVarChar, c.MaxLen) { Value = v });
+
+            switch (c.Name)
+            {
+                case "SKU_code": sku = v; break;
+                case "Product_name": name = v; break;
+                case "Client_company": client = v; break;
+                case "MRP": mrp = v; break;
+                case "URL": url = v; break;
+            }
+        }
+
+        string colList = string.Join(",", cols);
+        string valList = string.Join(",", vals);
+
+        string sql =
+            "SET XACT_ABORT ON; BEGIN TRAN; " +
+            "IF EXISTS (SELECT 1 FROM " + tbl + " WITH (UPDLOCK, HOLDLOCK) WHERE LTRIM(RTRIM([SKU_code])) = @code) " +
+            "BEGIN ROLLBACK TRAN; SELECT -1; RETURN; END " +
+            "DECLARE @pk int; " +
+            "IF COLUMNPROPERTY(OBJECT_ID(N'" + tbl + "'), 'PK', 'IsIdentity') = 1 " +
+            "BEGIN " +
+            "INSERT INTO " + tbl + " (" + colList + ",[ModifyDate]) VALUES (" + valList + ",GETDATE()); " +
+            "SET @pk = CAST(SCOPE_IDENTITY() AS int); " +
+            "END ELSE BEGIN " +
+            "SELECT @pk = ISNULL(MAX([PK]),0) + 1 FROM " + tbl + " WITH (UPDLOCK, HOLDLOCK); " +
+            "INSERT INTO " + tbl + " ([PK]," + colList + ",[ModifyDate]) VALUES (@pk," + valList + ",GETDATE()); " +
+            "END " +
+            "COMMIT TRAN; SELECT @pk;";
+
+        using var con = new SqlConnection(ConnStr);
+        using var cmd = new SqlCommand(sql, con);
+        cmd.Parameters.Add(new SqlParameter("@code", SqlDbType.NVarChar, 50) { Value = sku });
+        foreach (var prm in pars) cmd.Parameters.Add(prm);
+        await con.OpenAsync();
+
+        object result = await cmd.ExecuteScalarAsync();
+        int pk = Convert.ToInt32(result, CultureInfo.InvariantCulture);
+        if (pk == -1)
+            throw new ArgumentException("A product with the code \"" + sku + "\" already exists.");
+
+        return new ProductInfo(pk.ToString(CultureInfo.InvariantCulture), sku, name, client, mrp, url);
     }
 
     /// <summary>

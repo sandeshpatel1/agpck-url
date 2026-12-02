@@ -59,6 +59,48 @@ api.MapPost("/saveurl", (SaveUrlRequest req, ProductRepository repo, IConfigurat
             : new { ok = false, message = "Not updated: product not found or it already has a URL." };
     }));
 
+// Add a new product (form fields + an optional PDF). Only the product name and the product code are required.
+// If a PDF is sent it is uploaded first; if saving the product then fails, the uploaded file is removed again.
+api.MapPost("/addproduct", (HttpRequest request, ProductRepository repo, IConfiguration cfg) =>
+    Run(cfg, async () =>
+    {
+        if (!request.HasFormContentType)
+            throw new ArgumentException("Invalid request.");
+
+        var form = await request.ReadFormAsync();
+        string table = form["table"].ToString();
+        ProductRepository.ResolveTable(table); // validates against the whitelist
+
+        var values = new Dictionary<string, string>();
+        foreach (var c in ProductRepository.AddColumns)
+            values[c.Name] = form[c.Name].ToString();
+
+        ProductRepository.Prepare(values); // checks every field before anything is uploaded
+
+        string code = values["SKU_code"].Trim();
+        if (await repo.CodeExistsAsync(table, code))
+            throw new ArgumentException("A product with the code \"" + code + "\" already exists.");
+
+        var file = form.Files.GetFile("file");
+        SavedPdf saved = null;
+        if (file != null && file.Length > 0)
+        {
+            saved = await PdfStorage.SaveAsync(file, cfg);
+            values["URL"] = saved.Url; // an uploaded PDF wins over a pasted link
+        }
+
+        try
+        {
+            var p = await repo.AddProductAsync(table, values);
+            return new { ok = true, item = p, url = p.Url, fileName = saved?.FileName };
+        }
+        catch
+        {
+            if (saved != null) await saved.Rollback();
+            throw;
+        }
+    }));
+
 // Diagnostic: open /api/uploadtest in the browser to check the receiver, the key and the public URL.
 api.MapGet("/uploadtest", (IConfiguration cfg) =>
     Run(cfg, async () =>
@@ -100,7 +142,7 @@ api.MapGet("/uploadtest", (IConfiguration cfg) =>
         };
     }));
 
-// Upload a PDF (via receiver or local folder), build the link from the file name, verify it opens, save it as the product URL.
+// Upload a PDF for an existing product: save it, build the link from the file name, verify it opens, save it as the product URL.
 api.MapPost("/uploadpdf", (HttpRequest request, ProductRepository repo, IConfiguration cfg) =>
     Run(cfg, async () =>
     {
@@ -113,6 +155,72 @@ api.MapPost("/uploadpdf", (HttpRequest request, ProductRepository repo, IConfigu
         var file = form.Files.GetFile("file");
 
         ProductRepository.ResolveTable(table); // validates against the whitelist
+        if (file == null || file.Length == 0)
+            throw new ArgumentException("Please choose a PDF file.");
+
+        // Product must exist and must not already have a URL.
+        var product = await repo.GetByPkAsync(table, pk);
+        if (product == null)
+            throw new ArgumentException("Product not found.");
+        if (!string.IsNullOrWhiteSpace(product.Url))
+            throw new ArgumentException("This product already has a URL.");
+
+        var saved = await PdfStorage.SaveAsync(file, cfg);
+
+        bool updated;
+        try
+        {
+            updated = await repo.UpdateUrlAsync(table, pk, saved.Url);
+        }
+        catch
+        {
+            await saved.Rollback();
+            throw;
+        }
+
+        if (!updated)
+        {
+            await saved.Rollback();
+            return (object)new { ok = false, message = "Not updated: product not found or it already has a URL." };
+        }
+
+        return new { ok = true, url = saved.Url, fileName = saved.FileName };
+    }));
+
+app.Run();
+
+static async Task<IResult> Run(IConfiguration cfg, Func<Task<object>> action)
+{
+    try
+    {
+        return Results.Json(await action());
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.Json(new { ok = false, message = ex.Message });
+    }
+    catch (Exception ex)
+    {
+        bool details = cfg.GetValue<bool>("ShowErrorDetails");
+        return Results.Json(new
+        {
+            ok = false,
+            message = details ? ex.Message : "Server error. Please check the configuration."
+        });
+    }
+}
+
+public record SaveUrlRequest(string Table, string Pk, string Url);
+
+// A PDF that has been saved on the website. Rollback() removes it again.
+public record SavedPdf(string Url, string FileName, Func<Task> Rollback);
+
+public static class PdfStorage
+{
+    // Checks the file, saves it (via the website receiver or a local folder), builds the link from the
+    // file name and makes sure the link really opens. Throws ArgumentException with a clear message otherwise.
+    public static async Task<SavedPdf> SaveAsync(IFormFile file, IConfiguration cfg)
+    {
         if (file == null || file.Length == 0)
             throw new ArgumentException("Please choose a PDF file.");
 
@@ -140,13 +248,6 @@ api.MapPost("/uploadpdf", (HttpRequest request, ProductRepository repo, IConfigu
         int maxMb = cfg.GetValue<int?>("Upload:MaxFileSizeMB") ?? 25;
         if (file.Length > maxMb * 1024L * 1024L)
             throw new ArgumentException("File is too large. Maximum allowed size is " + maxMb + " MB.");
-
-        // Product must exist and must not already have a URL.
-        var product = await repo.GetByPkAsync(table, pk);
-        if (product == null)
-            throw new ArgumentException("Product not found.");
-        if (!string.IsNullOrWhiteSpace(product.Url))
-            throw new ArgumentException("This product already has a URL.");
 
         // Clean the file name (no paths, no illegal characters, must be .pdf).
         string name = Path.GetFileName(file.FileName ?? "");
@@ -227,7 +328,7 @@ api.MapPost("/uploadpdf", (HttpRequest request, ProductRepository repo, IConfigu
         // Link is generated from the saved file name.
         string url = baseUrl.TrimEnd('/') + "/" + Uri.EscapeDataString(finalName);
 
-        // Make sure the link really opens before we save it in the database.
+        // Make sure the link really opens before it is saved in the database.
         if (!await Remote.UrlReachable(url))
         {
             await rollback();
@@ -236,50 +337,9 @@ api.MapPost("/uploadpdf", (HttpRequest request, ProductRepository repo, IConfigu
                 ". The uploaded file was removed and nothing was saved. Open /api/uploadtest to diagnose.");
         }
 
-        bool updated;
-        try
-        {
-            updated = await repo.UpdateUrlAsync(table, pk, url);
-        }
-        catch
-        {
-            await rollback();
-            throw;
-        }
-
-        if (!updated)
-        {
-            await rollback();
-            return (object)new { ok = false, message = "Not updated: product not found or it already has a URL." };
-        }
-
-        return new { ok = true, url, fileName = finalName };
-    }));
-
-app.Run();
-
-static async Task<IResult> Run(IConfiguration cfg, Func<Task<object>> action)
-{
-    try
-    {
-        return Results.Json(await action());
-    }
-    catch (ArgumentException ex)
-    {
-        return Results.Json(new { ok = false, message = ex.Message });
-    }
-    catch (Exception ex)
-    {
-        bool details = cfg.GetValue<bool>("ShowErrorDetails");
-        return Results.Json(new
-        {
-            ok = false,
-            message = details ? ex.Message : "Server error. Please check the configuration."
-        });
+        return new SavedPdf(url, finalName, rollback);
     }
 }
-
-public record SaveUrlRequest(string Table, string Pk, string Url);
 
 public static class Remote
 {
@@ -301,7 +361,7 @@ public static class Remote
         catch
         {
             throw new ArgumentException("The receiver gave an unexpected answer (HTTP " + (int)resp.StatusCode +
-                "). Check that Upload:ReceiverUrl.");
+                "). Check that Upload:ReceiverUrl opens the UploadReceiver.ashx file and that the site allows uploads of this size.");
         }
     }
 

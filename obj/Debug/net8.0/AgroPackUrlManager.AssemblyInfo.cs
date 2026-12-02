@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("AgroPackUrlManager")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+8f4f3f981f24de48f4b7c451b11eaac79707deef")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+bcd1be9a5cf8096b4017046a9496b2aca63f0518")]
 [assembly: System.Reflection.AssemblyProductAttribute("AgroPackUrlManager")]
 [assembly: System.Reflection.AssemblyTitleAttribute("AgroPackUrlManager")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

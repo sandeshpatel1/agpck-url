@@ -18,6 +18,10 @@ build_property.GenerateRazorMetadataSourceChecksumAttributes =
 build_property.MSBuildProjectDirectory = F:\Sandesh\AgroPack\AgroPackUrlManager_Core\AgroPackUrlManager_Core\AgroPackUrlManager
 build_property._RazorSourceGeneratorDebug = 
 
+[F:/Sandesh/AgroPack/AgroPackUrlManager_Core/AgroPackUrlManager_Core/AgroPackUrlManager/Pages/AddProduct.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNcQWRkUHJvZHVjdC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
 [F:/Sandesh/AgroPack/AgroPackUrlManager_Core/AgroPackUrlManager_Core/AgroPackUrlManager/Pages/Index.cshtml]
 build_metadata.AdditionalFiles.TargetPath = UGFnZXNcSW5kZXguY3NodG1s
 build_metadata.AdditionalFiles.CssScope = 

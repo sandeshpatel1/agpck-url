@@ -5,6 +5,10 @@
       "PackagePath": "staticwebassets\\css\\site.css"
     },
     {
+      "Id": "F:\\Sandesh\\AgroPack\\AgroPackUrlManager_Core\\AgroPackUrlManager_Core\\AgroPackUrlManager\\wwwroot\\js\\add.js",
+      "PackagePath": "staticwebassets\\js\\add.js"
+    },
+    {
       "Id": "F:\\Sandesh\\AgroPack\\AgroPackUrlManager_Core\\AgroPackUrlManager_Core\\AgroPackUrlManager\\wwwroot\\js\\app.js",
       "PackagePath": "staticwebassets\\js\\app.js"
     },

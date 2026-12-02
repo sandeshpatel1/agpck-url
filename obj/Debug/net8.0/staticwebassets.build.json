@@ -1,6 +1,6 @@
 {
   "Version": 1,
-  "Hash": "IDv47RMXnN16qW6lQqyHcdniAlhMIMf9Tk9y+Cpe03A=",
+  "Hash": "2n9fonAGTK48Uq8LIInqlK9PsOv+NA+lo7KJ0/ir06A=",
   "Source": "AgroPackUrlManager",
   "BasePath": "_content/AgroPackUrlManager",
   "Mode": "Default",
@@ -34,6 +34,25 @@
       "CopyToOutputDirectory": "Never",
       "CopyToPublishDirectory": "PreserveNewest",
       "OriginalItemSpec": "wwwroot\\css\\site.css"
+    },
+    {
+      "Identity": "F:\\Sandesh\\AgroPack\\AgroPackUrlManager_Core\\AgroPackUrlManager_Core\\AgroPackUrlManager\\wwwroot\\js\\add.js",
+      "SourceId": "AgroPackUrlManager",
+      "SourceType": "Discovered",
+      "ContentRoot": "F:\\Sandesh\\AgroPack\\AgroPackUrlManager_Core\\AgroPackUrlManager_Core\\AgroPackUrlManager\\wwwroot\\",
+      "BasePath": "_content/AgroPackUrlManager",
+      "RelativePath": "js/add.js",
+      "AssetKind": "All",
+      "AssetMode": "All",
+      "AssetRole": "Primary",
+      "AssetMergeBehavior": "PreferTarget",
+      "AssetMergeSource": "",
+      "RelatedAsset": "",
+      "AssetTraitName": "",
+      "AssetTraitValue": "",
+      "CopyToOutputDirectory": "Never",
+      "CopyToPublishDirectory": "PreserveNewest",
+      "OriginalItemSpec": "wwwroot\\js\\add.js"
     },
     {
       "Identity": "F:\\Sandesh\\AgroPack\\AgroPackUrlManager_Core\\AgroPackUrlManager_Core\\AgroPackUrlManager\\wwwroot\\js\\app.js",

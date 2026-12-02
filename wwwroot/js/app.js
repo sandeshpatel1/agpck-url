@@ -6,7 +6,7 @@
     var SIZES = [10, 25, 50, 100];
     var $ = function (id) { return document.getElementById(id); };
 
-    var ddlTable = $('ddlTable'), txtSearch = $('txtSearch'), acBox = $('acBox'), btnClear = $('btnClear'),
+    var txtSearch = $('txtSearch'), acBox = $('acBox'), btnClear = $('btnClear'),
         seg = $('seg'), ddlSize = $('ddlSize'), statusEl = $('status'),
         panel = $('gridPanel'), gridBody = $('gridBody'), pgInfo = $('pgInfo'), pgBtns = $('pgBtns'),
         drawer = $('drawer'), backdrop = $('backdrop'), btnClose = $('btnClose'),
@@ -24,6 +24,7 @@
     var seq = 0;        // latest list request, older answers are ignored
     var timer = null;   // search debounce
     var dirty = false;  // something was saved while the drawer was open
+    var flash = null;   // message to show once the next list load has finished
 
     try {
         var saved = parseInt(localStorage.getItem('agro.pageSize'), 10);
@@ -117,13 +118,6 @@
 
     function hideEmpty() { panel.classList.remove('is-empty'); }
 
-    function resetGrid() {
-        gridBody.innerHTML = '';
-        pgInfo.textContent = '';
-        pgBtns.innerHTML = '';
-        showEmpty(ICON_TABLE, 'Select a table to begin', 'Choose a table above and its products will be listed here.');
-    }
-
     function renderCounts() {
         $('cntAll').textContent = state.total;
         $('cntWith').textContent = state.withPdf;
@@ -148,14 +142,19 @@
             .then(function (res) {
                 if (mine !== seq) return; // a newer request is in flight
                 panel.classList.remove('loading');
-                if (!res.ok) { setStatus(res.message || 'Could not load products.', 'err'); return; }
-                setStatus('');
+                if (!res.ok) {
+                    setStatus(res.message || 'Could not load products.', 'err');
+                    if (!state.items.length) showEmpty(ICON_LINK, 'Could not load products', 'Check the message above and try again.');
+                    return;
+                }
+                if (flash) { setStatus(flash, 'ok'); flash = null; } else { setStatus(''); }
                 apply(res);
             })
             .catch(function () {
                 if (mine !== seq) return;
                 panel.classList.remove('loading');
                 setStatus('Could not reach the server.', 'err');
+                if (!state.items.length) showEmpty(ICON_LINK, 'Could not load products', 'The server could not be reached.');
             });
     }
 
@@ -311,36 +310,6 @@
     }
 
     // ---------- toolbar events ----------
-    ddlTable.addEventListener('change', function () {
-        closeDrawer(true);
-        setStatus('');
-        seq++; // forget any request that is still running
-        panel.classList.remove('loading');
-
-        state.table = ddlTable.value;
-        state.q = '';
-        state.page = 1;
-        state.items = [];
-        state.total = state.withPdf = state.filtered = 0;
-        state.pages = 1;
-        txtSearch.value = '';
-        acBox.classList.remove('has-text');
-        setSeg('all');
-        renderCounts();
-
-        if (state.table) {
-            txtSearch.disabled = false;
-            txtSearch.placeholder = 'Search by product name...';
-            seg.classList.remove('disabled');
-            load(true);
-        } else {
-            txtSearch.disabled = true;
-            txtSearch.placeholder = 'Select a table first...';
-            seg.classList.add('disabled');
-            resetGrid();
-        }
-    });
-
     txtSearch.addEventListener('input', function () {
         acBox.classList.toggle('has-text', txtSearch.value.length > 0);
         clearTimeout(timer);
@@ -634,5 +603,42 @@
         });
     }
 
-    resetGrid();
+    // ---------- page transition to the Add product page ----------
+    document.addEventListener('click', function (e) {
+        var a = e.target.closest ? e.target.closest('a[data-nav]') : null;
+        if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+        e.preventDefault();
+        document.body.classList.add(a.getAttribute('data-nav') === 'back' ? 'leaving-back' : 'leaving');
+        setTimeout(function () { window.location.href = a.href; }, 180);
+    });
+
+    // coming back with the browser's Back button must not leave the page faded out
+    window.addEventListener('pageshow', function () {
+        document.body.classList.remove('leaving', 'leaving-back');
+    });
+
+    // ---------- start ----------
+    state.table = document.body.getAttribute('data-table') || '';
+
+    // returning from the Add product page: show the product that was just added
+    try {
+        var params = new URLSearchParams(window.location.search);
+        var added = params.get('added');
+        if (added) {
+            txtSearch.value = added;
+            acBox.classList.add('has-text');
+            state.q = added;
+            flash = params.get('pdf') === '1'
+                ? 'Product "' + added + '" added with its PDF.'
+                : 'Product "' + added + '" added. Click it in the list to upload its PDF.';
+            window.history.replaceState(null, '', window.location.pathname);
+        }
+    } catch (e) { /* ignore */ }
+
+    if (state.table) {
+        showEmpty(ICON_DOC, 'Loading products...', 'Please wait a moment.');
+        load(true);
+    } else {
+        showEmpty(ICON_TABLE, 'No table configured', 'The product table is missing in the code.');
+    }
 })();

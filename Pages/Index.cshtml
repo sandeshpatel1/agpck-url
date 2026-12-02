@@ -8,46 +8,32 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Meenakshi Agro- Product URL Manager</title>
-    <link href="/css/site.css?v=4" rel="stylesheet" />
+    <title>Meenakshi Agro - Product URL Manager</title>
+    <link href="/css/site.css?v=6" rel="stylesheet" />
 </head>
-<body>
+<body data-table="@Model.Tables[0]">
     <header class="topbar">
         <div class="topbar-inner">
             <div class="logo">
                 <img src="https://macagrochemicals.com/images/mac-footer.png" alt="Mac Agro Chemicals" />
             </div>
             <div>
-                <h1>Meenakshi Agro Chemicals</h1>
-                <p>Browse products, preview their PDF and upload the ones that are missing</p>
+                <h1>Meenakshi Agro</h1>
+                <p>Browse products, preview their PDF, add new products and upload the PDFs that are missing</p>
             </div>
         </div>
     </header>
 
-    <main class="wrap">
+    <main class="wrap enter">
 
-        <!-- Table, search and filter -->
+        <!-- Search, filter and add -->
         <section class="panel toolbar">
             <div class="tb-row">
                 <div class="field">
-                    <label for="ddlTable"><span class="step">1</span> Table</label>
-                    <div class="select">
-                        <select id="ddlTable">
-                            <option value="">Select Product...</option>
-                            @foreach (var t in Model.Tables)
-                            {
-                                <option value="@t">@t.Replace("_", " ")</option>
-                            }
-                        </select>
-                    </div>
-                </div>
-
-                <div class="field">
-                    <label for="txtSearch"><span class="step">2</span> Search product</label>
+                    <label for="txtSearch">Search product</label>
                     <div class="ac" id="acBox">
                         <svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
-                        <input type="text" id="txtSearch" class="input" autocomplete="off"
-                               placeholder="Select a table first..." disabled="disabled" />
+                        <input type="text" id="txtSearch" class="input" autocomplete="off" placeholder="Search by product name..." />
                         <button type="button" id="btnClear" class="clear" aria-label="Clear search">
                             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
                         </button>
@@ -56,11 +42,18 @@
 
                 <div class="field">
                     <span class="lbl">Show</span>
-                    <div class="seg disabled" id="seg">
+                    <div class="seg" id="seg">
                         <button type="button" data-status="all" class="on">All <span class="n" id="cntAll">0</span></button>
                         <button type="button" data-status="with">PDF available <span class="n" id="cntWith">0</span></button>
                         <button type="button" data-status="missing">PDF missing <span class="n" id="cntMissing">0</span></button>
                     </div>
+                </div>
+
+                <div class="field">
+                    <a href="AddProduct" id="btnAdd" class="btn" data-nav="forward">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14" /></svg>
+                        Add product
+                    </a>
                 </div>
             </div>
             <div id="status" class="status"></div>
@@ -108,8 +101,9 @@
         </section>
     </main>
 
-    <!-- Product drawer: preview, or upload when there is no PDF -->
     <div id="backdrop" class="backdrop"></div>
+
+    <!-- Product drawer: preview, or upload when there is no PDF -->
     <aside id="drawer" class="drawer" aria-hidden="true" role="dialog" aria-label="Product document">
         <div class="dw-head">
             <div class="dw-title">
@@ -171,6 +165,6 @@
         </div>
     </aside>
 
-    <script src="/js/app.js?v=4"></script>
+    <script src="/js/app.js?v=6"></script>
 </body>
 </html>
