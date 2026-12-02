@@ -63,3 +63,4 @@ F:\Sandesh\AgroPack\AgroPackUrlManager_Core\AgroPackUrlManager_Core\AgroPackUrlM
 F:\Sandesh\AgroPack\AgroPackUrlManager_Core\AgroPackUrlManager_Core\AgroPackUrlManager\obj\Debug\net8.0\AgroPackUrlManager.pdb
 F:\Sandesh\AgroPack\AgroPackUrlManager_Core\AgroPackUrlManager_Core\AgroPackUrlManager\obj\Debug\net8.0\AgroPackUrlManager.genruntimeconfig.cache
 F:\Sandesh\AgroPack\AgroPackUrlManager_Core\AgroPackUrlManager_Core\AgroPackUrlManager\obj\Debug\net8.0\ref\AgroPackUrlManager.dll
+F:\Sandesh\AgroPack\AgroPackUrlManager_Core\AgroPackUrlManager_Core\AgroPackUrlManager\obj\Debug\net8.0\AgroPackUrlManager.sourcelink.json
